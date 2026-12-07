@@ -1,0 +1,34 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Cycle entries — private to each user
+    match /cycles/{entryId} {
+      // Read: only the owner can read
+      allow read: if request.auth != null
+                  && request.auth.uid == resource.data.userId;
+
+      // Create: the userId field must match the authenticated user
+      allow create: if request.auth != null
+                    && request.auth.uid == request.resource.data.userId
+                    && request.resource.data.keys().hasAll(['userId', 'date', 'type'])
+                    && request.resource.data.userId is string
+                    && request.resource.data.date is string
+                    && request.resource.data.type in ['period', 'symptom', 'ovulation', 'mood'];
+
+      // Update: only the owner, and they cannot change the userId
+      allow update: if request.auth != null
+                    && request.auth.uid == resource.data.userId
+                    && request.resource.data.userId == resource.data.userId;
+
+      // Delete: only the owner
+      allow delete: if request.auth != null
+                    && request.auth.uid == resource.data.userId;
+    }
+
+    // Deny everything else by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

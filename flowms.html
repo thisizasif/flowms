@@ -1,0 +1,2160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>FlowTrack · Dashboard</title>
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
+    import { getAuth, signOut, onAuthStateChanged, deleteUser } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
+    import {
+      getFirestore, collection, addDoc, query, where, orderBy,
+      getDocs, deleteDoc, updateDoc, doc, serverTimestamp, writeBatch
+    } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyB2UAoEyTG41p8OoFNqsO_BIm3iTaxCIIw",
+      authDomain: "flowtrack-cb2a8.firebaseapp.com",
+      projectId: "flowtrack-cb2a8",
+      storageBucket: "flowtrack-cb2a8.firebasestorage.app",
+      messagingSenderId: "267857216723",
+      appId: "1:267857216723:web:c3d39688d3ede236c9c026"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    window.firebaseModules = {
+      auth, db, signOut, onAuthStateChanged, deleteUser,
+      collection, addDoc, query, where, orderBy,
+      getDocs, deleteDoc, updateDoc, doc, serverTimestamp, writeBatch
+    };
+  </script>
+
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+
+  <style>
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+    :root {
+      --primary: #e05a8a; --primary-dark: #c94475; --primary-light: #fbd9e8;
+      --primary-soft: #fff0f6; --text-dark: #2d1820; --text-mid: #6a3b4f;
+      --text-light: #9a7286; --border: #fad1e2; --success: #27ae60;
+      --error: #e74c3c; --info: #3498db; --warning: #f39c12; --purple: #9b59b6;
+      --bg-body: linear-gradient(145deg, #f9f0f5 0%, #ffe9f1 100%);
+      --bg-panel: rgba(255,255,255,0.85);
+      --bg-panel-solid: #ffffff;
+      --bg-soft: #faf5f8;
+      --bg-chip: #ffffff;
+      --border-soft: rgba(255,220,235,0.7);
+      --shadow-panel: 0 12px 30px -12px rgba(180,50,100,0.18);
+      --shadow-card: 0 6px 18px -8px rgba(180,50,100,0.2);
+      --log-bg: #ffffff;
+      --log-hover: #fef7fa;
+      --pad-x: clamp(10px, 3vw, 20px);
+      --pad-y: clamp(12px, 2.5vw, 20px);
+      --gap: clamp(12px, 2.2vw, 22px);
+      --radius-lg: clamp(18px, 3vw, 28px);
+      --radius-md: clamp(14px, 2vw, 20px);
+      --radius-sm: clamp(10px, 1.5vw, 14px);
+    }
+
+    body.dark {
+      --text-dark: #f0e6ec; --text-mid: #d4b8c8; --text-light: #a88a9c;
+      --border: #4a2e3e; --border-soft: rgba(80,40,60,0.6);
+      --bg-body: linear-gradient(145deg, #1a1016 0%, #241520 100%);
+      --bg-panel: rgba(38,22,32,0.85);
+      --bg-panel-solid: #261620;
+      --bg-soft: #2e1a28;
+      --bg-chip: #2e1a28;
+      --log-bg: #2e1a28;
+      --log-hover: #3a2232;
+      --shadow-panel: 0 12px 30px -12px rgba(0,0,0,0.5);
+      --shadow-card: 0 6px 18px -8px rgba(0,0,0,0.4);
+      --primary-soft: #3a1e2c;
+      --primary-light: #4a2438;
+    }
+
+    body.dark .stat-card { border-color: #3a2434; }
+    body.dark .modal { background: #261620; }
+    body.dark .modal-header { border-bottom-color: #3a2434; }
+    body.dark .modal-footer { border-top-color: #3a2434; }
+    body.dark .preview-list { border-color: #3a2434; }
+    body.dark .preview-row { border-bottom-color: #2e1a28; }
+    body.dark .summary-stat { background: #2e1a28; }
+    body.dark .btn-data { background: #2e1a28; }
+    body.dark .btn-data:hover { background: #3a2232; }
+    body.dark .btn-modal.cancel { background: #2e1a28; }
+    body.dark .type-chip { background: #2e1a28; }
+    body.dark .type-chip:hover { background: #3a2232; }
+    body.dark .filter-pill { background: #2e1a28; }
+    body.dark .form-field .input-wrap { background: #2e1a28; }
+    body.dark .form-field input { color: var(--text-dark); }
+    body.dark .user-chip { background: #2e1a28; }
+    body.dark .stat-icon { background: #3a1e2c; }
+    body.dark .chart-box { background: #2e1a28; }
+    body.dark .btn-icon:hover { background: #3a2232; }
+
+    html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-body);
+      min-height: 100vh; min-height: 100dvh;
+      color: var(--text-dark);
+      -webkit-font-smoothing: antialiased;
+      padding: var(--pad-y) var(--pad-x);
+      overflow-x: hidden;
+      transition: background 0.3s, color 0.3s;
+    }
+
+    .app { max-width: 1200px; margin: 0 auto; width: 100%; }
+
+    .topbar {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: clamp(10px, 2vw, 16px);
+      margin-bottom: var(--gap); padding: clamp(12px, 2vw, 16px) clamp(16px, 2.5vw, 22px);
+      background: var(--bg-panel); backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px); border-radius: var(--radius-lg);
+      border: 1px solid var(--border-soft);
+      box-shadow: var(--shadow-panel);
+    }
+    .brand {
+      display: flex; align-items: center; gap: 10px;
+      font-size: clamp(1.1rem, 2.5vw, 1.4rem); font-weight: 700;
+      color: var(--primary-dark); letter-spacing: -0.5px;
+    }
+    body.dark .brand { color: var(--primary); }
+    .brand i { color: var(--primary); font-size: clamp(1.2rem, 2.8vw, 1.5rem); }
+    .user-area { display: flex; align-items: center; gap: clamp(8px, 1.5vw, 14px); flex-wrap: wrap; min-width: 0; }
+
+    .icon-btn {
+      background: var(--bg-chip); border: 1px solid var(--border);
+      width: clamp(34px, 5vw, 40px); height: clamp(34px, 5vw, 40px);
+      border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      cursor: pointer; color: var(--text-mid); font-size: 0.95rem;
+      transition: 0.2s; flex-shrink: 0;
+    }
+    .icon-btn:hover { background: var(--primary-soft); color: var(--primary-dark); border-color: var(--primary); }
+
+    .user-chip {
+      display: flex; align-items: center; gap: 10px;
+      background: var(--bg-chip); padding: 5px 5px 5px 14px;
+      border-radius: 60px; border: 1px solid var(--border);
+      box-shadow: 0 4px 12px rgba(224,90,138,0.08);
+      min-width: 0; max-width: 100%;
+    }
+    .avatar {
+      width: clamp(30px, 5vw, 36px); height: clamp(30px, 5vw, 36px);
+      border-radius: 50%; flex-shrink: 0;
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white; display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: clamp(0.7rem, 1.5vw, 0.85rem); text-transform: uppercase;
+    }
+    .user-meta { display: flex; flex-direction: column; line-height: 1.2; min-width: 0; }
+    .user-meta .label {
+      font-size: 0.6rem; color: var(--text-light); font-weight: 500;
+      text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .user-meta .name {
+      font-size: clamp(0.78rem, 1.6vw, 0.88rem); font-weight: 600;
+      color: var(--text-dark); max-width: 130px;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .btn-logout {
+      background: var(--primary); color: white; border: none;
+      padding: clamp(8px, 1.5vw, 10px) clamp(14px, 2vw, 18px);
+      border-radius: 40px; font-weight: 600;
+      font-size: clamp(0.75rem, 1.5vw, 0.85rem); cursor: pointer;
+      font-family: inherit; display: flex; align-items: center; gap: 7px;
+      transition: 0.2s; box-shadow: 0 6px 14px -4px rgba(224,90,138,0.6); white-space: nowrap;
+    }
+    .btn-logout:hover { background: var(--primary-dark); transform: translateY(-1px); }
+    .btn-logout:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(clamp(140px, 22vw, 180px), 1fr));
+      gap: clamp(10px, 1.8vw, 14px);
+      margin-bottom: var(--gap);
+    }
+    .stat-card {
+      background: var(--bg-panel-solid); border-radius: var(--radius-md);
+      padding: clamp(14px, 2vw, 18px) clamp(14px, 2vw, 20px);
+      border: 1px solid #ffe5f0;
+      box-shadow: var(--shadow-card);
+      display: flex; flex-direction: column; gap: 8px;
+      position: relative; overflow: hidden;
+      transition: transform 0.15s, box-shadow 0.2s; min-width: 0;
+    }
+    .stat-card:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -8px rgba(180,50,100,0.28); }
+    .stat-card::before {
+      content: ''; position: absolute; top: 0; left: 0; width: 100%; height: 3px;
+      background: linear-gradient(90deg, var(--primary), var(--primary-dark));
+    }
+    .stat-card.alt-1::before { background: linear-gradient(90deg, #f39c12, #e67e22); }
+    .stat-card.alt-2::before { background: linear-gradient(90deg, #27ae60, #1e8449); }
+    .stat-card.alt-3::before { background: linear-gradient(90deg, #9b59b6, #7d3c98); }
+    .stat-card.alt-4::before { background: linear-gradient(90deg, #3498db, #2874a6); }
+    .stat-card.alt-5::before { background: linear-gradient(90deg, #16a085, #1abc9c); }
+    .stat-card.alt-6::before { background: linear-gradient(90deg, #d35400, #e67e22); }
+    .stat-icon {
+      width: clamp(32px, 5vw, 38px); height: clamp(32px, 5vw, 38px);
+      border-radius: 10px; background: var(--primary-soft); color: var(--primary);
+      display: flex; align-items: center; justify-content: center;
+      font-size: clamp(0.85rem, 1.6vw, 1rem);
+    }
+    .stat-card.alt-1 .stat-icon { background: #fef5e7; color: #e67e22; }
+    .stat-card.alt-2 .stat-icon { background: #eafaf1; color: #1e8449; }
+    .stat-card.alt-3 .stat-icon { background: #f4ecfb; color: #7d3c98; }
+    .stat-card.alt-4 .stat-icon { background: #eaf2f8; color: #2874a6; }
+    .stat-card.alt-5 .stat-icon { background: #e8f8f5; color: #16a085; }
+    .stat-card.alt-6 .stat-icon { background: #fef5e7; color: #d35400; }
+    .stat-value {
+      font-size: clamp(1.1rem, 2.5vw, 1.4rem); font-weight: 700;
+      color: var(--text-dark); line-height: 1.1; word-break: break-word;
+    }
+    .stat-value small { font-size: 0.7rem; font-weight: 500; color: var(--text-light); }
+    .stat-label {
+      font-size: clamp(0.65rem, 1.3vw, 0.72rem); font-weight: 600;
+      color: var(--text-light); text-transform: uppercase; letter-spacing: 0.5px;
+    }
+    .stat-sub {
+      font-size: clamp(0.65rem, 1.2vw, 0.72rem); color: var(--text-light);
+      margin-top: -4px; line-height: 1.35;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+      gap: var(--gap); align-items: start;
+    }
+    @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--bg-panel); backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px); border-radius: var(--radius-lg);
+      border: 1px solid var(--border-soft);
+      box-shadow: var(--shadow-panel);
+      padding: clamp(16px, 2.5vw, 24px); min-width: 0;
+    }
+    .panel-title {
+      display: flex; align-items: center; gap: 10px;
+      font-size: clamp(0.95rem, 2vw, 1.1rem); font-weight: 700;
+      color: var(--text-dark); margin-bottom: clamp(14px, 2vw, 18px); flex-wrap: wrap;
+    }
+    .panel-title i { color: var(--primary); font-size: clamp(0.9rem, 1.8vw, 1rem); }
+    .panel-title .count-pill {
+      margin-left: auto; background: var(--primary-light);
+      color: var(--primary-dark); padding: 3px 12px; border-radius: 20px;
+      font-size: 0.72rem; font-weight: 700;
+    }
+
+    .form-field { margin-bottom: clamp(12px, 2vw, 16px); }
+    .form-field label {
+      display: block; font-size: clamp(0.7rem, 1.4vw, 0.78rem);
+      font-weight: 600; color: var(--text-mid); margin-bottom: 6px;
+      text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .form-field .input-wrap {
+      position: relative; display: flex; align-items: center;
+      background: var(--bg-chip); border: 1.5px solid var(--border);
+      border-radius: var(--radius-sm); transition: 0.2s;
+    }
+    .form-field .input-wrap:focus-within {
+      border-color: var(--primary); box-shadow: 0 0 0 4px rgba(224,90,138,0.1);
+    }
+    .form-field .input-wrap i.lead {
+      padding-left: 14px; color: #d4a3b8;
+      font-size: clamp(0.8rem, 1.5vw, 0.9rem); transition: color 0.2s; flex-shrink: 0;
+    }
+    .form-field .input-wrap:focus-within i.lead { color: var(--primary); }
+    .form-field input {
+      flex: 1; border: none; outline: none; background: transparent;
+      padding: clamp(11px, 2vw, 13px) 14px;
+      font-size: clamp(0.85rem, 1.6vw, 0.92rem);
+      font-family: inherit; color: var(--text-dark); min-width: 0; width: 100%;
+    }
+    .form-field input::placeholder { color: #c9a9b8; }
+    body.dark .form-field input::placeholder { color: #7a5a6a; }
+
+    .type-chips {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: clamp(6px, 1.2vw, 8px);
+    }
+    @media (max-width: 380px) { .type-chips { grid-template-columns: 1fr; } }
+
+    .type-chip {
+      background: var(--bg-chip); border: 1.5px solid var(--border);
+      padding: clamp(9px, 1.8vw, 11px) 10px; border-radius: var(--radius-sm);
+      display: flex; align-items: center; justify-content: center;
+      gap: 7px; cursor: pointer; font-family: inherit;
+      font-size: clamp(0.78rem, 1.6vw, 0.85rem); font-weight: 600;
+      color: var(--text-mid); transition: 0.2s; min-width: 0;
+    }
+    .type-chip i { font-size: clamp(0.8rem, 1.5vw, 0.9rem); }
+    .type-chip:hover { border-color: #f0b6cc; background: var(--log-hover); }
+    .type-chip.active {
+      background: var(--primary); color: white; border-color: var(--primary);
+      box-shadow: 0 6px 14px -4px rgba(224,90,138,0.5);
+    }
+
+    .btn-primary {
+      width: 100%; border: none;
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: white; padding: clamp(13px, 2.2vw, 15px);
+      border-radius: var(--radius-sm);
+      font-size: clamp(0.85rem, 1.8vw, 0.95rem); font-weight: 600;
+      font-family: inherit; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      gap: 9px; margin-top: 6px;
+      box-shadow: 0 8px 20px -6px rgba(224,90,138,0.6);
+      transition: transform 0.15s, box-shadow 0.2s, opacity 0.2s;
+    }
+    .btn-primary:hover:not(:disabled) {
+      transform: translateY(-2px); box-shadow: 0 12px 26px -6px rgba(224,90,138,0.7);
+    }
+    .btn-primary:active:not(:disabled) { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.7; cursor: not-allowed; }
+
+    .edit-banner {
+      display: none; align-items: center; gap: 10px;
+      background: #fff8e1; border: 1px solid #ffe082; color: #7d6608;
+      padding: 10px 14px; border-radius: 10px; margin-bottom: 14px;
+      font-size: clamp(0.75rem, 1.5vw, 0.83rem); font-weight: 500; flex-wrap: wrap;
+    }
+    body.dark .edit-banner { background: #3a2e10; border-color: #5a4a20; color: #f0d080; }
+    .edit-banner.show { display: flex; }
+    .edit-banner i { color: #f39c12; }
+    .edit-banner .btn-cancel-edit {
+      margin-left: auto; background: transparent; border: none;
+      color: #7d6608; cursor: pointer;
+      font-size: clamp(0.7rem, 1.4vw, 0.78rem); font-weight: 600;
+      font-family: inherit; text-decoration: underline; padding: 0;
+    }
+    body.dark .edit-banner .btn-cancel-edit { color: #f0d080; }
+
+    .filter-bar {
+      display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: clamp(12px, 2vw, 16px);
+    }
+    .filter-pill {
+      background: var(--bg-chip); border: 1.5px solid var(--border);
+      padding: clamp(5px, 1.2vw, 6px) clamp(10px, 2vw, 14px);
+      border-radius: 30px; font-family: inherit;
+      font-size: clamp(0.7rem, 1.4vw, 0.78rem); font-weight: 600;
+      color: var(--text-mid); cursor: pointer; transition: 0.2s;
+      display: flex; align-items: center; gap: 6px; white-space: nowrap;
+    }
+    .filter-pill:hover { border-color: #f0b6cc; }
+    .filter-pill.active { background: var(--primary); color: white; border-color: var(--primary); }
+
+    .log-list {
+      display: flex; flex-direction: column; gap: clamp(8px, 1.4vw, 10px);
+      max-height: min(580px, 70vh); overflow-y: auto;
+      padding-right: 4px; -webkit-overflow-scrolling: touch;
+    }
+    .log-list::-webkit-scrollbar { width: 6px; }
+    .log-list::-webkit-scrollbar-track { background: transparent; }
+    .log-list::-webkit-scrollbar-thumb { background: #f0c6d7; border-radius: 10px; }
+
+    .log-item {
+      background: var(--log-bg); border-radius: var(--radius-sm);
+      padding: clamp(11px, 1.8vw, 14px) clamp(13px, 2vw, 18px);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: clamp(8px, 1.5vw, 14px);
+      border-left: 4px solid var(--primary); transition: 0.15s;
+      box-shadow: 0 3px 10px -4px rgba(180,50,100,0.12);
+      animation: logIn 0.3s ease; min-width: 0;
+    }
+    @keyframes logIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+    .log-item:hover { box-shadow: 0 6px 18px -6px rgba(180,50,100,0.22); transform: translateY(-1px); background: var(--log-hover); }
+    .log-item[data-type="symptom"] { border-left-color: #f39c12; }
+    .log-item[data-type="ovulation"] { border-left-color: #27ae60; }
+    .log-item[data-type="mood"] { border-left-color: #9b59b6; }
+
+    .log-main {
+      display: flex; align-items: center;
+      gap: clamp(10px, 1.6vw, 14px); flex: 1; min-width: 0;
+    }
+    .log-icon {
+      width: clamp(32px, 5vw, 40px); height: clamp(32px, 5vw, 40px);
+      border-radius: 10px; display: flex; align-items: center; justify-content: center;
+      font-size: clamp(0.85rem, 1.6vw, 1rem); flex-shrink: 0;
+      background: var(--primary-soft); color: var(--primary);
+    }
+    .log-item[data-type="symptom"] .log-icon { background: #fef5e7; color: #f39c12; }
+    .log-item[data-type="ovulation"] .log-icon { background: #eafaf1; color: #27ae60; }
+    .log-item[data-type="mood"] .log-icon { background: #f4ecfb; color: #9b59b6; }
+    body.dark .log-item[data-type="symptom"] .log-icon { background: #3a2e10; }
+    body.dark .log-item[data-type="ovulation"] .log-icon { background: #103a20; }
+    body.dark .log-item[data-type="mood"] .log-icon { background: #2a1040; }
+
+    .log-body { min-width: 0; flex: 1; }
+    .log-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 2px; }
+    .log-date { font-weight: 700; color: var(--text-dark); font-size: clamp(0.82rem, 1.7vw, 0.9rem); }
+    .log-type {
+      font-size: clamp(0.6rem, 1.2vw, 0.68rem); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.5px;
+      padding: 2px 9px; border-radius: 20px;
+      background: var(--primary-light); color: #a13058;
+    }
+    body.dark .log-type { color: #f0a0c0; }
+    .log-item[data-type="symptom"] .log-type { background: #fef5e7; color: #b9770e; }
+    body.dark .log-item[data-type="symptom"] .log-type { background: #3a2e10; color: #f0c060; }
+    .log-item[data-type="ovulation"] .log-type { background: #eafaf1; color: #1e8449; }
+    body.dark .log-item[data-type="ovulation"] .log-type { background: #103a20; color: #60d080; }
+    .log-item[data-type="mood"] .log-type { background: #f4ecfb; color: #7d3c98; }
+    body.dark .log-item[data-type="mood"] .log-type { background: #2a1040; color: #c080f0; }
+    .log-notes { font-size: clamp(0.75rem, 1.5vw, 0.85rem); color: var(--text-light); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .log-gap {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #eafaf1; color: #1e8449; border: 1px solid #c8ebd6;
+      padding: 2px 9px; border-radius: 20px;
+      font-size: clamp(0.62rem, 1.2vw, 0.7rem);
+      font-weight: 700; letter-spacing: 0.2px; margin-top: 4px;
+    }
+    body.dark .log-gap { background: #103a20; color: #60d080; border-color: #1a5a30; }
+    .log-gap i { font-size: 0.7em; }
+    .log-gap.no-gap { background: #f5f5f5; color: #999; border-color: #e0e0e0; }
+    body.dark .log-gap.no-gap { background: #333; color: #888; border-color: #444; }
+    .log-gap.first-period { background: #fff8e1; color: #7d6608; border-color: #ffe082; }
+    body.dark .log-gap.first-period { background: #3a2e10; color: #f0d080; border-color: #5a4a20; }
+
+    .log-actions { display: flex; gap: 2px; flex-shrink: 0; }
+    .btn-icon {
+      background: transparent; border: none; color: #c27a99;
+      font-size: clamp(0.85rem, 1.6vw, 0.95rem); cursor: pointer;
+      padding: clamp(6px, 1.2vw, 8px) clamp(7px, 1.3vw, 10px);
+      border-radius: 8px; transition: 0.2s;
+    }
+    .btn-icon:hover { background: var(--primary-soft); color: var(--primary-dark); }
+    .btn-icon.edit:hover { background: #eaf2f8; color: #2874a6; }
+    body.dark .btn-icon.edit:hover { background: #1a2a3a; color: #60a0e0; }
+
+    .data-actions { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+    @media (max-width: 600px) { .data-actions { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 420px) { .data-actions { grid-template-columns: 1fr; } }
+
+    .btn-data {
+      background: var(--bg-chip); border: 1.5px solid var(--border);
+      padding: clamp(12px, 2vw, 14px) clamp(12px, 2vw, 16px);
+      border-radius: var(--radius-sm);
+      font-family: inherit; font-size: clamp(0.8rem, 1.6vw, 0.88rem);
+      font-weight: 600; color: var(--text-mid); cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      gap: 8px; transition: 0.2s; min-width: 0;
+    }
+    .btn-data i { font-size: 1rem; }
+    .btn-data:hover { border-color: #f0b6cc; background: var(--log-hover); transform: translateY(-1px); }
+    .btn-data:active { transform: translateY(0); }
+    .btn-data:disabled { opacity: 0.6; cursor: not-allowed; transform: none; }
+    .btn-data.export-btn { color: var(--success); border-color: #c8ebd6; }
+    .btn-data.export-btn:hover { background: #f0fdf4; border-color: #a7e8bd; }
+    body.dark .btn-data.export-btn:hover { background: #103a20; }
+    .btn-data.import-btn { color: var(--info); border-color: #c8dff5; }
+    .btn-data.import-btn:hover { background: #f0f7ff; border-color: #a7c9e8; }
+    body.dark .btn-data.import-btn:hover { background: #1a2a3a; }
+    .btn-data.print-btn { color: var(--purple); border-color: #e0c8f5; }
+    .btn-data.print-btn:hover { background: #f8f0ff; border-color: #c8a7e8; }
+    body.dark .btn-data.print-btn:hover { background: #2a1040; }
+    .btn-data.danger-btn { color: var(--error); border-color: #f5c8c8; }
+    .btn-data.danger-btn:hover { background: #fdf0ef; border-color: #e8a7a7; }
+    body.dark .btn-data.danger-btn:hover { background: #3a1010; }
+
+    .data-note { font-size: 0.72rem; color: var(--text-light); margin-top: 12px; line-height: 1.5; }
+
+    .empty-state, .loading-state, .error-state {
+      text-align: center; padding: clamp(24px, 5vw, 36px) 20px;
+      color: var(--text-light); font-size: clamp(0.85rem, 1.6vw, 0.95rem); line-height: 1.5;
+    }
+    .empty-state i, .error-state i { font-size: clamp(1.5rem, 3vw, 2rem); display: block; margin-bottom: 12px; color: #d4b3c2; }
+    body.dark .empty-state i { color: #5a3a4a; }
+    .error-state { color: var(--error); }
+    .error-state i { color: var(--error); }
+    .loading-state i { color: var(--primary); font-size: clamp(1.2rem, 2.5vw, 1.5rem); margin-bottom: 10px; display: block; }
+
+    .empty-illus { width: clamp(120px, 25vw, 180px); height: auto; margin-bottom: 16px; }
+    .empty-title { font-size: clamp(0.95rem, 1.8vw, 1.05rem); font-weight: 700; color: var(--text-dark); margin-bottom: 6px; }
+    .empty-sub { font-size: clamp(0.78rem, 1.5vw, 0.88rem); color: var(--text-light); margin-bottom: 18px; line-height: 1.5; }
+    .btn-empty-cta {
+      background: var(--primary); color: white; border: none;
+      padding: 11px 24px; border-radius: 40px; font-family: inherit;
+      font-size: 0.88rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 8px;
+      box-shadow: 0 6px 16px -4px rgba(224,90,138,0.6); transition: 0.2s;
+    }
+    .btn-empty-cta:hover { background: var(--primary-dark); transform: translateY(-1px); }
+
+    .chart-box {
+      background: var(--bg-soft); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 16px; margin-bottom: 16px; overflow: hidden;
+    }
+    .chart-title {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.82rem; font-weight: 700; color: var(--text-mid);
+      text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px;
+    }
+    .chart-title i { color: var(--primary); }
+    .chart-svg { width: 100%; height: auto; display: block; }
+    .chart-empty { text-align: center; padding: 24px 12px; color: var(--text-light); font-size: 0.82rem; }
+
+    /* WELCOME */
+    .welcome-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(45, 24, 32, 0.6);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      z-index: 10001; align-items: center; justify-content: center;
+      padding: 20px; animation: modalFadeIn 0.3s ease;
+    }
+    body.dark .welcome-overlay { background: rgba(0,0,0,0.75); }
+    .welcome-overlay.show { display: flex; }
+    .welcome-card {
+      background: var(--bg-panel-solid); border-radius: 28px;
+      max-width: 440px; width: 100%; padding: 36px 32px 28px;
+      text-align: center; box-shadow: 0 30px 80px rgba(80,10,40,0.3);
+      animation: modalSlideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+      position: relative;
+    }
+    .welcome-emoji { font-size: 3rem; margin-bottom: 12px; display: block; }
+    .welcome-card h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem; font-weight: 700; color: var(--text-dark);
+      margin-bottom: 8px; letter-spacing: -0.5px;
+    }
+    .welcome-card p { font-size: 0.92rem; color: var(--text-light); line-height: 1.55; margin-bottom: 24px; }
+    .welcome-field { text-align: left; margin-bottom: 18px; }
+    .welcome-field label {
+      display: block; font-size: 0.78rem; font-weight: 600;
+      color: var(--text-mid); margin-bottom: 8px;
+      text-transform: uppercase; letter-spacing: 0.4px;
+    }
+    .welcome-field .input-wrap {
+      display: flex; align-items: center; background: var(--bg-chip);
+      border: 1.5px solid var(--border); border-radius: 12px; transition: 0.2s;
+    }
+    .welcome-field .input-wrap:focus-within { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(224,90,138,0.1); }
+    .welcome-field .input-wrap i { padding-left: 14px; color: #d4a3b8; font-size: 0.9rem; }
+    .welcome-field input {
+      flex: 1; border: none; outline: none; background: transparent;
+      padding: 13px 14px; font-size: 0.92rem; font-family: inherit;
+      color: var(--text-dark); min-width: 0;
+    }
+    .welcome-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .welcome-btn-primary {
+      flex: 1; background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white; border: none; padding: 14px 20px;
+      border-radius: 14px; font-family: inherit; font-size: 0.92rem;
+      font-weight: 600; cursor: pointer; display: flex; align-items: center;
+      justify-content: center; gap: 8px; min-width: 140px;
+      box-shadow: 0 8px 20px -6px rgba(224,90,138,0.6); transition: 0.2s;
+    }
+    .welcome-btn-primary:hover { transform: translateY(-2px); }
+    .welcome-btn-primary:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+    .welcome-btn-skip {
+      background: transparent; border: 1.5px solid var(--border);
+      color: var(--text-mid); padding: 14px 20px; border-radius: 14px;
+      font-family: inherit; font-size: 0.92rem; font-weight: 600;
+      cursor: pointer; transition: 0.2s;
+    }
+    .welcome-btn-skip:hover { background: var(--bg-soft); }
+
+    /* TOASTS */
+    #toast-container {
+      position: fixed; top: clamp(12px, 2vw, 24px); right: clamp(12px, 2vw, 24px);
+      z-index: 9999; display: flex; flex-direction: column; gap: 10px;
+      max-width: min(360px, calc(100vw - 24px)); pointer-events: none;
+    }
+    .toast-item {
+      display: flex; align-items: flex-start; gap: 12px;
+      padding: clamp(11px, 1.8vw, 14px) clamp(13px, 2vw, 17px);
+      border-radius: var(--radius-sm); background: var(--bg-panel-solid);
+      box-shadow: 0 12px 40px rgba(80,10,40,0.18);
+      border-left: 4px solid var(--primary);
+      animation: toastSlideIn 0.35s cubic-bezier(0.16,1,0.3,1);
+      font-size: clamp(0.8rem, 1.5vw, 0.88rem);
+      color: var(--text-dark); line-height: 1.45;
+      pointer-events: auto; word-break: break-word;
+    }
+    .toast-item.toast-error { border-left-color: var(--error); }
+    .toast-item.toast-success { border-left-color: var(--success); }
+    .toast-item.toast-info { border-left-color: var(--info); }
+    .toast-item .toast-icon { font-size: 1.1rem; margin-top: 1px; flex-shrink: 0; }
+    .toast-item.toast-error .toast-icon { color: var(--error); }
+    .toast-item.toast-success .toast-icon { color: var(--success); }
+    .toast-item.toast-info .toast-icon { color: var(--info); }
+    .toast-item .toast-text { flex: 1; font-weight: 500; min-width: 0; }
+    .toast-item .toast-close {
+      background: none; border: none; color: #b38b9e;
+      cursor: pointer; font-size: 0.9rem; padding: 2px;
+      line-height: 1; flex-shrink: 0;
+    }
+    .toast-item .toast-close:hover { color: var(--text-dark); }
+    @keyframes toastSlideIn { from { opacity: 0; transform: translateX(60px) scale(0.95); } to { opacity: 1; transform: translateX(0) scale(1); } }
+    @keyframes toastFadeOut { from { opacity: 1; transform: translateX(0); } to { opacity: 0; transform: translateX(60px); } }
+    .toast-item.removing { animation: toastFadeOut 0.3s ease forwards; }
+
+    /* ===== CONFIRM/PROMPT MODAL ===== */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(45, 24, 32, 0.55);
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      z-index: 10000; align-items: center; justify-content: center;
+      padding: 20px; animation: modalFadeIn 0.25s ease;
+    }
+    body.dark .modal-backdrop { background: rgba(0,0,0,0.75); }
+    .modal-backdrop.show { display: flex; }
+    @keyframes modalFadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .modal {
+      background: var(--bg-panel-solid); border-radius: 24px;
+      max-width: 520px; width: 100%;
+      max-height: 88vh; overflow: hidden;
+      display: flex; flex-direction: column;
+      box-shadow: 0 30px 80px rgba(80, 10, 40, 0.3);
+      animation: modalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes modalSlideUp { from { opacity: 0; transform: translateY(30px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+    .modal-header {
+      padding: 22px 24px 16px;
+      border-bottom: 1px solid #f5e5ed;
+      display: flex; align-items: center; gap: 12px;
+    }
+    .modal-header .modal-icon {
+      width: 42px; height: 42px; border-radius: 12px;
+      background: #eaf2f8; color: var(--info);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem; flex-shrink: 0;
+    }
+    .modal-header .modal-icon.warn { background: #fff8e1; color: var(--warning); }
+    .modal-header .modal-icon.danger { background: #fdf0ef; color: var(--error); }
+    .modal-header h3 { font-size: 1.1rem; font-weight: 700; color: var(--text-dark); line-height: 1.3; }
+    .modal-header p { font-size: 0.8rem; color: var(--text-light); margin-top: 2px; }
+    .modal-header .modal-close {
+      margin-left: auto; background: transparent; border: none;
+      color: #b38b9e; font-size: 1.1rem; cursor: pointer;
+      padding: 6px; border-radius: 8px; transition: 0.2s; flex-shrink: 0;
+    }
+    .modal-header .modal-close:hover { background: #f5e5ed; color: var(--text-dark); }
+
+    .modal-body { padding: 20px 24px; overflow-y: auto; flex: 1; }
+
+    .confirm-message {
+      font-size: 0.92rem; color: var(--text-mid); line-height: 1.6;
+      margin-bottom: 16px;
+    }
+    .confirm-message strong { color: var(--text-dark); }
+
+    .prompt-input {
+      width: 100%; padding: 13px 16px;
+      border: 1.5px solid var(--border); border-radius: 12px;
+      font-family: inherit; font-size: 0.92rem;
+      background: var(--bg-chip); color: var(--text-dark);
+      outline: none; transition: 0.2s;
+    }
+    .prompt-input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(224,90,138,0.1); }
+
+    .modal-footer {
+      padding: 16px 24px 20px;
+      border-top: 1px solid #f5e5ed;
+      display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;
+    }
+    .btn-modal {
+      padding: 11px 22px; border-radius: 40px;
+      font-family: inherit; font-size: 0.88rem; font-weight: 600;
+      cursor: pointer; transition: 0.2s; border: none;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .btn-modal.cancel {
+      background: var(--bg-chip); border: 1.5px solid var(--border);
+      color: var(--text-mid);
+    }
+    .btn-modal.cancel:hover { background: var(--bg-soft); }
+    .btn-modal.confirm {
+      background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+      color: white; box-shadow: 0 6px 16px -4px rgba(224,90,138,0.6);
+    }
+    .btn-modal.confirm:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn-modal.confirm:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-modal.confirm.danger {
+      background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+      box-shadow: 0 6px 16px -4px rgba(231,76,60,0.6);
+    }
+
+    /* import preview specific */
+    .import-summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+    .summary-stat { background: var(--bg-soft); border-radius: 12px; padding: 12px 10px; text-align: center; }
+    .summary-stat .num { font-size: 1.3rem; font-weight: 700; line-height: 1.1; }
+    .summary-stat .lbl { font-size: 0.68rem; font-weight: 600; color: var(--text-light); text-transform: uppercase; letter-spacing: 0.4px; margin-top: 3px; }
+    .summary-stat.ok .num { color: var(--success); }
+    .summary-stat.skip .num { color: var(--warning); }
+    .summary-stat.bad .num { color: var(--error); }
+    .preview-list { border: 1px solid #f0e0e8; border-radius: 12px; max-height: 240px; overflow-y: auto; margin-bottom: 16px; }
+    body.dark .preview-list { border-color: #3a2434; }
+    .preview-row { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-bottom: 1px solid #f8eef4; font-size: 0.82rem; }
+    body.dark .preview-row { border-bottom-color: #2e1a28; }
+    .preview-row:last-child { border-bottom: none; }
+    .preview-row .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .preview-row.import .dot { background: var(--success); }
+    .preview-row.skip .dot { background: var(--warning); }
+    .preview-row.invalid .dot { background: var(--error); }
+    .preview-row .row-date { font-weight: 600; color: var(--text-dark); min-width: 90px; }
+    .preview-row .row-type {
+      font-size: 0.65rem; font-weight: 700; text-transform: uppercase;
+      padding: 1px 7px; border-radius: 20px;
+      background: var(--primary-light); color: #a13058;
+    }
+    body.dark .preview-row .row-type { color: #f0a0c0; }
+    .preview-row .row-status { margin-left: auto; font-size: 0.72rem; font-weight: 600; }
+    .preview-row.skip .row-status { color: var(--warning); }
+    .preview-row.invalid .row-status { color: var(--error); }
+    .preview-more { text-align: center; padding: 10px; font-size: 0.75rem; color: var(--text-light); font-style: italic; }
+
+    /* FAB */
+    .fab-today {
+      position: fixed; bottom: clamp(18px, 3vw, 28px); right: clamp(18px, 3vw, 28px);
+      background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+      color: white; border: none; border-radius: 50px;
+      padding: 14px 22px; font-family: inherit; font-size: 0.9rem;
+      font-weight: 600; cursor: pointer; display: flex; align-items: center;
+      gap: 9px; box-shadow: 0 12px 30px -6px rgba(224,90,138,0.7);
+      z-index: 9000; transition: transform 0.15s, box-shadow 0.2s;
+    }
+    .fab-today:hover { transform: translateY(-3px); box-shadow: 0 16px 36px -6px rgba(224,90,138,0.8); }
+    .fab-today:active { transform: translateY(-1px); }
+    .fab-today i { font-size: 1rem; }
+    @media (max-width: 600px) { .fab-today { bottom: 16px; right: 16px; padding: 13px 18px; font-size: 0.85rem; } }
+
+    /* PRINT */
+    @media print {
+      body { background: white !important; color: black !important; padding: 0 !important; }
+      .topbar, .stats-grid, .main-grid, .panel, .fab-today,
+      #toast-container, .modal-backdrop, .welcome-overlay,
+      .data-actions, .btn-icon, .filter-bar, .btn-primary { display: none !important; }
+      #printReport { display: block !important; }
+      .print-header { text-align: center; margin-bottom: 24px; border-bottom: 2px solid #e05a8a; padding-bottom: 16px; }
+      .print-header h1 { font-size: 1.6rem; color: #c94475; margin-bottom: 4px; }
+      .print-header p { font-size: 0.85rem; color: #666; }
+      .print-section { margin-bottom: 20px; page-break-inside: avoid; }
+      .print-section h2 { font-size: 1.05rem; color: #333; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 6px; }
+      .print-stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+      .print-stat { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #eee; font-size: 0.85rem; }
+      .print-stat .lbl { color: #666; }
+      .print-stat .val { font-weight: 600; color: #333; }
+      .print-table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+      .print-table th { background: #fbd9e8; color: #7a2040; text-align: left; padding: 6px 8px; font-size: 0.72rem; text-transform: uppercase; }
+      .print-table td { padding: 6px 8px; border-bottom: 1px solid #f0e0e8; }
+      .print-table tr:nth-child(even) td { background: #fdf7fa; }
+      .print-footer { margin-top: 24px; text-align: center; font-size: 0.72rem; color: #999; }
+    }
+    #printReport { display: none; }
+
+    @media (max-width: 1024px) { .app { max-width: 100%; } }
+    @media (max-width: 768px) {
+      .topbar { padding: 12px 16px; }
+      .user-meta .label { display: none; }
+      .user-chip { padding: 5px 5px 5px 10px; }
+      .panel-title .count-pill { margin-left: 0; }
+    }
+    @media (max-width: 600px) {
+      body { padding: 12px 10px; }
+      .topbar { flex-direction: column; align-items: stretch; padding: 12px 14px; gap: 10px; }
+      .brand { justify-content: center; }
+      .user-area { justify-content: space-between; gap: 8px; }
+      .user-chip { flex: 1; min-width: 0; }
+      .user-meta .name { max-width: none; }
+      .btn-logout { padding: 9px 14px; }
+      .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .log-item { padding: 11px 13px; }
+      .log-icon { width: 32px; height: 32px; font-size: 0.85rem; }
+      .data-actions { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 420px) {
+      .stats-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+      .stat-card { padding: 12px 12px; gap: 6px; }
+      .stat-icon { width: 30px; height: 30px; font-size: 0.85rem; }
+      .log-notes { display: none; }
+      .log-top { gap: 6px; }
+      .type-chips { grid-template-columns: 1fr 1fr; }
+      .filter-bar { gap: 6px; }
+      .filter-pill { padding: 5px 10px; font-size: 0.7rem; }
+      .panel { padding: 14px; }
+      .edit-banner { font-size: 0.72rem; padding: 8px 10px; }
+      .import-summary { grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+      .summary-stat .num { font-size: 1.1rem; }
+      .modal-header, .modal-body, .modal-footer { padding-left: 16px; padding-right: 16px; }
+      .welcome-card { padding: 28px 22px 22px; }
+      .welcome-card h2 { font-size: 1.35rem; }
+    }
+    @media (max-width: 340px) {
+      .stats-grid { grid-template-columns: 1fr; }
+      .type-chips { grid-template-columns: 1fr; }
+      .btn-logout span.text { display: none; }
+      .data-actions { grid-template-columns: 1fr; }
+    }
+    @media (min-width: 1440px) { .app { max-width: 1320px; } body { padding: 28px 24px; } }
+    @media (min-width: 1800px) { .app { max-width: 1500px; } }
+    @media (max-height: 500px) and (orientation: landscape) {
+      .stats-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .log-list { max-height: 45vh; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+    @media (hover: none) {
+      .btn-icon, .type-chip, .filter-pill, .btn-data { min-height: 40px; }
+      .btn-logout { min-height: 42px; }
+    }
+  </style>
+</head>
+<body>
+<div id="toast-container"></div>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><i class="fas fa-droplet"></i> FlowTrack</div>
+    <div class="user-area">
+      <button class="icon-btn" id="themeToggle" title="Toggle dark mode" aria-label="Toggle dark mode">
+        <i class="fas fa-moon" id="themeIcon"></i>
+      </button>
+      <div class="user-chip">
+        <div class="avatar" id="avatar">U</div>
+        <div class="user-meta">
+          <span class="label">Signed in as</span>
+          <span class="name" id="userName">—</span>
+        </div>
+      </div>
+      <button class="btn-logout" id="logoutBtn">
+        <i class="fas fa-sign-out-alt"></i> <span class="text">Logout</span>
+      </button>
+    </div>
+  </header>
+
+  <section class="stats-grid" id="statsGrid">
+    <div class="stat-card">
+      <div class="stat-icon"><i class="fas fa-list-ul"></i></div>
+      <div class="stat-value" id="statTotal">0</div>
+      <div class="stat-label">Total entries</div>
+    </div>
+    <div class="stat-card alt-1">
+      <div class="stat-icon"><i class="fas fa-calendar-day"></i></div>
+      <div class="stat-value" id="statLastPeriod">—</div>
+      <div class="stat-label">Last period</div>
+    </div>
+    <div class="stat-card alt-2">
+      <div class="stat-icon"><i class="fas fa-arrows-left-right"></i></div>
+      <div class="stat-value" id="statAvgCycle">—</div>
+      <div class="stat-label">Avg cycle length</div>
+      <div class="stat-sub" id="statAvgCycleSub">days between periods</div>
+    </div>
+    <div class="stat-card alt-3">
+      <div class="stat-icon"><i class="fas fa-hourglass-half"></i></div>
+      <div class="stat-value" id="statCycleVariation">—</div>
+      <div class="stat-label">Cycle variation</div>
+      <div class="stat-sub" id="statCycleVariationSub">regularity</div>
+    </div>
+    <div class="stat-card alt-4">
+      <div class="stat-icon"><i class="fas fa-calendar-check"></i></div>
+      <div class="stat-value" id="statNextPeriod">—</div>
+      <div class="stat-label">Predicted next</div>
+      <div class="stat-sub" id="statNextPeriodSub">&nbsp;</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon"><i class="fas fa-droplet"></i></div>
+      <div class="stat-value" id="statPeriodCount">0</div>
+      <div class="stat-label">Periods logged</div>
+    </div>
+    <div class="stat-card alt-5">
+      <div class="stat-icon"><i class="fas fa-egg"></i></div>
+      <div class="stat-value" id="statOvulation">—</div>
+      <div class="stat-label">Est. ovulation</div>
+      <div class="stat-sub" id="statOvulationSub">based on avg cycle</div>
+    </div>
+    <div class="stat-card alt-6">
+      <div class="stat-icon"><i class="fas fa-heart"></i></div>
+      <div class="stat-value" id="statFertile">—</div>
+      <div class="stat-label">Fertile window</div>
+      <div class="stat-sub" id="statFertileSub">5 days before ovulation</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-icon"><i class="fas fa-clock"></i></div>
+      <div class="stat-value" id="statAvgDuration">—</div>
+      <div class="stat-label">Avg period duration</div>
+      <div class="stat-sub" id="statAvgDurationSub">days per period</div>
+    </div>
+  </section>
+
+  <div class="main-grid">
+    <section class="panel">
+      <div class="panel-title">
+        <i class="fas fa-plus-circle" id="formIcon"></i>
+        <span id="formTitle">Add an entry</span>
+      </div>
+      <div class="edit-banner" id="editBanner">
+        <i class="fas fa-pen"></i>
+        <span>Editing entry — update and save</span>
+        <button type="button" class="btn-cancel-edit" id="cancelEditBtn">Cancel</button>
+      </div>
+      <form id="entryForm" novalidate>
+        <div class="form-field">
+          <label for="entryDate">Date</label>
+          <div class="input-wrap">
+            <i class="fas fa-calendar-day lead"></i>
+            <input type="date" id="entryDate" required>
+          </div>
+        </div>
+        <div class="form-field">
+          <label>Type</label>
+          <div class="type-chips" id="typeChips">
+            <button type="button" class="type-chip active" data-type="period"><i class="fas fa-droplet"></i> Period</button>
+            <button type="button" class="type-chip" data-type="symptom"><i class="fas fa-thermometer-half"></i> Symptom</button>
+            <button type="button" class="type-chip" data-type="ovulation"><i class="fas fa-seedling"></i> Ovulation</button>
+            <button type="button" class="type-chip" data-type="mood"><i class="fas fa-face-smile"></i> Mood</button>
+          </div>
+        </div>
+        <div class="form-field">
+          <label for="entryNotes">Notes <span style="color:var(--text-light); font-weight:400; text-transform:none; letter-spacing:0;">(optional)</span></label>
+          <div class="input-wrap">
+            <i class="fas fa-pen lead"></i>
+            <input type="text" id="entryNotes" placeholder="e.g. cramps, flow intensity…" maxlength="120">
+          </div>
+        </div>
+        <button type="submit" class="btn-primary" id="addBtn">
+          <i class="fas fa-plus-circle"></i> <span id="submitLabel">Add entry</span>
+        </button>
+      </form>
+    </section>
+
+    <section class="panel">
+      <div class="panel-title">
+        <i class="fas fa-list-ul"></i> Your entries
+        <span class="count-pill" id="logCountPill">0</span>
+      </div>
+      <div class="filter-bar" id="filterBar">
+        <button class="filter-pill active" data-filter="all">All</button>
+        <button class="filter-pill" data-filter="period"><i class="fas fa-droplet"></i> Period</button>
+        <button class="filter-pill" data-filter="symptom"><i class="fas fa-thermometer-half"></i> Symptom</button>
+        <button class="filter-pill" data-filter="ovulation"><i class="fas fa-seedling"></i> Ovulation</button>
+        <button class="filter-pill" data-filter="mood"><i class="fas fa-face-smile"></i> Mood</button>
+      </div>
+      <div class="log-list" id="logList">
+        <div class="loading-state"><i class="fas fa-circle-notch fa-spin"></i>Loading your entries…</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top: var(--gap);">
+    <div class="panel-title"><i class="fas fa-chart-line"></i> Cycle history</div>
+    <div class="chart-box" id="chartBox">
+      <div class="chart-title"><i class="fas fa-chart-simple"></i> Cycle length over time</div>
+      <div id="chartContainer"><div class="chart-empty">Not enough data yet — log at least 3 periods to see your trend.</div></div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top: var(--gap);">
+    <div class="panel-title"><i class="fas fa-database"></i> Your data</div>
+    <div class="data-actions">
+      <button class="btn-data export-btn" id="exportBtn"><i class="fas fa-download"></i> Export</button>
+      <button class="btn-data import-btn" id="importBtn"><i class="fas fa-upload"></i> Import</button>
+      <button class="btn-data print-btn" id="printBtn"><i class="fas fa-file-pdf"></i> PDF Report</button>
+    </div>
+    <input type="file" id="importFile" accept="application/json,.json" style="display:none;">
+    <p class="data-note">Export downloads all entries as JSON. Import restores from a backup and skips duplicates. PDF Report opens a print-ready summary.</p>
+  </section>
+
+  <section class="panel" style="margin-top: var(--gap);">
+    <div class="panel-title" style="color: var(--error);"><i class="fas fa-triangle-exclamation" style="color: var(--error);"></i> Danger zone</div>
+    <button class="btn-data danger-btn" id="deleteAccountBtn" style="width:100%;"><i class="fas fa-user-slash"></i> Delete my account &amp; all data</button>
+    <p class="data-note">This permanently deletes your account and every entry you've logged. This cannot be undone.</p>
+  </section>
+</div>
+
+<button class="fab-today" id="fabToday"><i class="fas fa-plus"></i> Log today</button>
+
+<div class="welcome-overlay" id="welcomeOverlay">
+  <div class="welcome-card">
+    <span class="welcome-emoji">🌸</span>
+    <h2>Welcome to FlowTrack!</h2>
+    <p>Let's get started. When did your last period start? This helps us predict your next cycle right away.</p>
+    <div class="welcome-field">
+      <label for="welcomeDate">First day of last period</label>
+      <div class="input-wrap">
+        <i class="fas fa-calendar-day"></i>
+        <input type="date" id="welcomeDate">
+      </div>
+    </div>
+    <div class="welcome-actions">
+      <button class="welcome-btn-primary" id="welcomeSaveBtn"><i class="fas fa-check"></i> Save &amp; start</button>
+      <button class="welcome-btn-skip" id="welcomeSkipBtn">Skip for now</button>
+    </div>
+  </div>
+</div>
+
+<!-- Import preview modal -->
+<div class="modal-backdrop" id="importModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="modal-header">
+      <div class="modal-icon"><i class="fas fa-file-import"></i></div>
+      <div>
+        <h3 id="importModalTitle">Import preview</h3>
+        <p>Review what will happen before committing.</p>
+      </div>
+      <button class="modal-close" id="importModalClose" aria-label="Close"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="import-summary">
+        <div class="summary-stat ok"><div class="num" id="importOkCount">0</div><div class="lbl">To import</div></div>
+        <div class="summary-stat skip"><div class="num" id="importSkipCount">0</div><div class="lbl">Duplicates</div></div>
+        <div class="summary-stat bad"><div class="num" id="importBadCount">0</div><div class="lbl">Invalid</div></div>
+      </div>
+      <div class="preview-list" id="importPreviewList"></div>
+      <p class="data-note" style="margin-top:0;">Duplicates are entries with the same date, type, and notes as one you already have. Invalid entries will be skipped — nothing is saved until you confirm.</p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal cancel" id="importCancelBtn">Cancel</button>
+      <button class="btn-modal confirm" id="importConfirmBtn" disabled><i class="fas fa-check"></i> Import</button>
+    </div>
+  </div>
+</div>
+
+<!-- Generic confirm/prompt modal -->
+<div class="modal-backdrop" id="actionModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="actionModalTitle">
+    <div class="modal-header">
+      <div class="modal-icon" id="actionModalIcon"><i class="fas fa-question"></i></div>
+      <div>
+        <h3 id="actionModalTitle">Confirm</h3>
+        <p id="actionModalSubtitle"></p>
+      </div>
+      <button class="modal-close" id="actionModalClose" aria-label="Close"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="confirm-message" id="actionModalMessage"></div>
+      <div id="actionModalInputWrap" style="display:none;">
+        <input type="text" class="prompt-input" id="actionModalInput" placeholder="Type here…" autocomplete="off">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-modal cancel" id="actionModalCancel">Cancel</button>
+      <button class="btn-modal confirm" id="actionModalConfirm">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div id="printReport"></div>
+
+<script>
+  /* ===== TOAST ===== */
+  function showToast(message, type = 'info', duration = 4000) {
+    const container = document.getElementById('toast-container');
+    const toast = document.createElement('div');
+    toast.className = `toast-item toast-${type}`;
+    const icons = { error: 'fa-circle-exclamation', success: 'fa-circle-check', info: 'fa-circle-info' };
+    toast.innerHTML = `
+      <i class="fas ${icons[type] || icons.info} toast-icon"></i>
+      <span class="toast-text">${message}</span>
+      <button class="toast-close" aria-label="Dismiss"><i class="fas fa-times"></i></button>`;
+    const remove = () => { toast.classList.add('removing'); setTimeout(() => toast.remove(), 300); };
+    toast.querySelector('.toast-close').addEventListener('click', remove);
+    container.appendChild(toast);
+    if (duration > 0) setTimeout(() => { if (toast.parentNode) remove(); }, duration);
+  }
+
+  const $ = (id) => document.getElementById(id);
+
+  /* ===== THEME ===== */
+  (function initTheme() {
+    const saved = localStorage.getItem('flowtrack-theme');
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const isDark = saved ? saved === 'dark' : prefersDark;
+    if (isDark) document.body.classList.add('dark');
+  })();
+
+  function updateThemeIcon() {
+    const isDark = document.body.classList.contains('dark');
+    const icon = $('themeIcon');
+    if (icon) icon.className = isDark ? 'fas fa-sun' : 'fas fa-moon';
+  }
+
+  /* ===== GENERIC CONFIRM / PROMPT MODAL ===== */
+  const actionModal = {
+    el: null,
+    resolve: null,
+    inputEl: null,
+    init() {
+      this.el = $('actionModal');
+      this.inputEl = $('actionModalInput');
+      $('actionModalClose').addEventListener('click', () => this.close(false));
+      $('actionModalCancel').addEventListener('click', () => this.close(false));
+      $('actionModalConfirm').addEventListener('click', () => this.confirm());
+      this.el.addEventListener('click', (e) => { if (e.target === this.el) this.close(false); });
+      document.addEventListener('keydown', (e) => {
+        if (!this.el.classList.contains('show')) return;
+        if (e.key === 'Escape') this.close(false);
+        if (e.key === 'Enter' && this.inputEl.parentElement.style.display !== 'none') this.confirm();
+      });
+      this.inputEl.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); this.confirm(); }
+      });
+    },
+    open({ title, subtitle = '', message = '', confirmText = 'Confirm', cancelText = 'Cancel', danger = false, withInput = false, inputPlaceholder = '', inputValue = '' }) {
+      return new Promise((resolve) => {
+        this.resolve = resolve;
+        $('actionModalTitle').textContent = title;
+        $('actionModalSubtitle').textContent = subtitle;
+        const iconWrap = $('actionModalIcon');
+        iconWrap.className = 'modal-icon' + (danger ? ' danger' : '');
+        iconWrap.innerHTML = `<i class="fas ${danger ? 'fa-triangle-exclamation' : 'fa-question'}"></i>`;
+        $('actionModalMessage').innerHTML = message;
+        const inputWrap = $('actionModalInputWrap');
+        if (withInput) {
+          inputWrap.style.display = 'block';
+          this.inputEl.value = inputValue;
+          this.inputEl.placeholder = inputPlaceholder;
+          setTimeout(() => this.inputEl.focus(), 100);
+        } else {
+          inputWrap.style.display = 'none';
+        }
+        const confirmBtn = $('actionModalConfirm');
+        confirmBtn.textContent = confirmText;
+        confirmBtn.className = 'btn-modal confirm' + (danger ? ' danger' : '');
+        $('actionModalCancel').textContent = cancelText;
+        this.el.classList.add('show');
+      });
+    },
+    confirm() {
+      const val = this.inputEl.parentElement.style.display !== 'none'
+        ? this.inputEl.value.trim()
+        : true;
+      this.close(val);
+    },
+    close(val) {
+      this.el.classList.remove('show');
+      if (this.resolve) {
+        const r = this.resolve;
+        this.resolve = null;
+        setTimeout(() => r(val), 0);
+      }
+    }
+  };
+  actionModal.init();
+
+  function confirmDialog(opts) { return actionModal.open({ ...opts, withInput: false }); }
+  function promptDialog(opts) { return actionModal.open({ ...opts, withInput: true }); }
+
+  /* ===== MAIN ===== */
+  (function () {
+    function init() {
+      if (!window.firebaseModules) { setTimeout(init, 100); return; }
+      const {
+        auth, db, signOut, onAuthStateChanged, deleteUser,
+        collection, addDoc, query, where, orderBy,
+        getDocs, deleteDoc, updateDoc, doc, serverTimestamp, writeBatch
+      } = window.firebaseModules;
+
+      const logoutBtn = $('logoutBtn');
+      const avatar = $('avatar');
+      const userName = $('userName');
+      const entryForm = $('entryForm');
+      const entryDate = $('entryDate');
+      const entryNotes = $('entryNotes');
+      const addBtn = $('addBtn');
+      const formTitle = $('formTitle');
+      const formIcon = $('formIcon');
+      const typeChips = $('typeChips');
+      const logList = $('logList');
+      const logCountPill = $('logCountPill');
+      const filterBar = $('filterBar');
+      const editBanner = $('editBanner');
+      const cancelEditBtn = $('cancelEditBtn');
+      const themeToggle = $('themeToggle');
+      const fabToday = $('fabToday');
+
+      const statTotal = $('statTotal');
+      const statLastPeriod = $('statLastPeriod');
+      const statAvgCycle = $('statAvgCycle');
+      const statAvgCycleSub = $('statAvgCycleSub');
+      const statCycleVariation = $('statCycleVariation');
+      const statCycleVariationSub = $('statCycleVariationSub');
+      const statNextPeriod = $('statNextPeriod');
+      const statNextPeriodSub = $('statNextPeriodSub');
+      const statPeriodCount = $('statPeriodCount');
+      const statOvulation = $('statOvulation');
+      const statOvulationSub = $('statOvulationSub');
+      const statFertile = $('statFertile');
+      const statFertileSub = $('statFertileSub');
+      const statAvgDuration = $('statAvgDuration');
+      const statAvgDurationSub = $('statAvgDurationSub');
+
+      const exportBtn = $('exportBtn');
+      const importBtn = $('importBtn');
+      const printBtn = $('printBtn');
+      const importFile = $('importFile');
+      const importModal = $('importModal');
+      const importModalClose = $('importModalClose');
+      const importCancelBtn = $('importCancelBtn');
+      const importConfirmBtn = $('importConfirmBtn');
+      const importOkCount = $('importOkCount');
+      const importSkipCount = $('importSkipCount');
+      const importBadCount = $('importBadCount');
+      const importPreviewList = $('importPreviewList');
+
+      const welcomeOverlay = $('welcomeOverlay');
+      const welcomeDate = $('welcomeDate');
+      const welcomeSaveBtn = $('welcomeSaveBtn');
+      const welcomeSkipBtn = $('welcomeSkipBtn');
+
+      const deleteAccountBtn = $('deleteAccountBtn');
+      const chartContainer = $('chartContainer');
+
+      let currentUser = null;
+      let allEntries = [];
+      let selectedType = 'period';
+      let activeFilter = 'all';
+      let editingId = null;
+      let pendingImport = [];
+      let welcomeShownThisSession = false;
+
+      const VALID_TYPES = ['period', 'symptom', 'ovulation', 'mood'];
+      const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+      updateThemeIcon();
+
+      themeToggle.addEventListener('click', () => {
+        document.body.classList.toggle('dark');
+        const isDark = document.body.classList.contains('dark');
+        localStorage.setItem('flowtrack-theme', isDark ? 'dark' : 'light');
+        updateThemeIcon();
+      });
+
+      onAuthStateChanged(auth, (user) => {
+        if (!user) { window.location.replace('index.html'); return; }
+        currentUser = user;
+        const email = user.email || '';
+        const username = email.split('@')[0] || 'User';
+        userName.textContent = username;
+        avatar.textContent = (username[0] || 'U').toUpperCase();
+        loadEntries();
+      });
+
+      entryDate.value = new Date().toISOString().split('T')[0];
+      welcomeDate.value = new Date().toISOString().split('T')[0];
+
+      fabToday.addEventListener('click', () => {
+        entryDate.value = new Date().toISOString().split('T')[0];
+        setTypeChip('period');
+        document.querySelector('.main-grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setTimeout(() => entryDate.focus(), 400);
+      });
+
+      typeChips.addEventListener('click', (e) => {
+        const chip = e.target.closest('.type-chip');
+        if (!chip) return;
+        typeChips.querySelectorAll('.type-chip').forEach((c) => c.classList.remove('active'));
+        chip.classList.add('active');
+        selectedType = chip.dataset.type;
+      });
+
+      function setTypeChip(type) {
+        typeChips.querySelectorAll('.type-chip').forEach((c) => {
+          c.classList.toggle('active', c.dataset.type === type);
+        });
+        selectedType = type;
+      }
+
+      filterBar.addEventListener('click', (e) => {
+        const pill = e.target.closest('.filter-pill');
+        if (!pill) return;
+        filterBar.querySelectorAll('.filter-pill').forEach((p) => p.classList.remove('active'));
+        pill.classList.add('active');
+        activeFilter = pill.dataset.filter;
+        renderEntries();
+      });
+
+      function enterEditMode(entry) {
+        editingId = entry.id;
+        entryDate.value = entry.date || '';
+        entryNotes.value = entry.notes || '';
+        setTypeChip(entry.type || 'period');
+        formTitle.textContent = 'Edit entry';
+        formIcon.className = 'fas fa-pen';
+        addBtn.querySelector('i').className = 'fas fa-save';
+        $('submitLabel').textContent = 'Save changes';
+        editBanner.classList.add('show');
+        document.querySelector('.main-grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      function exitEditMode() {
+        editingId = null;
+        entryDate.value = new Date().toISOString().split('T')[0];
+        entryNotes.value = '';
+        setTypeChip('period');
+        formTitle.textContent = 'Add an entry';
+        formIcon.className = 'fas fa-plus-circle';
+        addBtn.querySelector('i').className = 'fas fa-plus-circle';
+        $('submitLabel').textContent = 'Add entry';
+        editBanner.classList.remove('show');
+      }
+
+      cancelEditBtn.addEventListener('click', exitEditMode);
+
+      entryForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) return;
+        const date = entryDate.value;
+        const notes = entryNotes.value.trim();
+        if (!date) { showToast('Please choose a date.', 'error'); entryDate.focus(); return; }
+
+        // Duplicate check via toast-style modal
+        if (!editingId) {
+          const duplicate = allEntries.find((en) => en.date === date && en.type === selectedType);
+          if (duplicate) {
+            const ok = await confirmDialog({
+              title: 'Duplicate entry',
+              subtitle: 'You already logged this',
+              message: `You already logged a <strong>${escapeHtml(selectedType)}</strong> on <strong>${escapeHtml(formatDate(date))}</strong>${duplicate.notes ? ` with notes "<em>${escapeHtml(duplicate.notes)}</em>"` : ''}.<br><br>Add another one anyway?`,
+              confirmText: 'Add anyway',
+              cancelText: 'Cancel',
+              danger: true
+            });
+            if (!ok) return;
+          }
+        }
+
+        addBtn.disabled = true;
+        addBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Saving…';
+
+        try {
+          if (editingId) {
+            await updateDoc(doc(db, 'cycles', editingId), {
+              date, type: selectedType, notes: notes || '', updatedAt: serverTimestamp()
+            });
+            showToast('Entry updated.', 'success');
+            exitEditMode();
+          } else {
+            await addDoc(collection(db, 'cycles'), {
+              userId: currentUser.uid, date, type: selectedType,
+              notes: notes || '', createdAt: serverTimestamp()
+            });
+            showToast('Entry added.', 'success');
+            entryNotes.value = '';
+          }
+          await loadEntries();
+        } catch (err) {
+          console.error('Save failed:', err);
+          showToast('Could not save entry: ' + err.message, 'error', 6000);
+        } finally {
+          addBtn.disabled = false;
+          if (editingId) {
+            addBtn.innerHTML = '<i class="fas fa-save"></i> <span id="submitLabel">Save changes</span>';
+          } else {
+            addBtn.innerHTML = '<i class="fas fa-plus-circle"></i> <span id="submitLabel">Add entry</span>';
+          }
+        }
+      });
+
+      async function loadEntries() {
+        if (!currentUser) return;
+        logList.innerHTML = `<div class="loading-state"><i class="fas fa-circle-notch fa-spin"></i>Loading your entries…</div>`;
+        try {
+          let entries = [];
+          try {
+            const indexedQ = query(collection(db, 'cycles'), where('userId', '==', currentUser.uid), orderBy('date', 'desc'));
+            const snap = await getDocs(indexedQ);
+            snap.forEach((d) => entries.push({ id: d.id, ...d.data() }));
+          } catch (indexErr) {
+            const needsIndex = indexErr.code === 'failed-precondition' || /requires an index/i.test(indexErr.message || '');
+            if (!needsIndex) throw indexErr;
+            console.warn('Composite index missing — using client-side sort fallback.');
+            const fallbackQ = query(collection(db, 'cycles'), where('userId', '==', currentUser.uid));
+            const snap = await getDocs(fallbackQ);
+            snap.forEach((d) => entries.push({ id: d.id, ...d.data() }));
+            entries.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+          }
+          allEntries = entries;
+          renderEntries();
+          updateStats();
+          renderChart();
+          checkFirstLogin();
+        } catch (err) {
+          console.error('Load failed:', err);
+          logList.innerHTML = `<div class="error-state"><i class="fas fa-triangle-exclamation"></i>Could not load entries.<br><span style="font-size:0.8rem;">${err.message}</span></div>`;
+          showToast('Could not load entries: ' + err.message, 'error', 6000);
+        }
+      }
+
+      function checkFirstLogin() {
+        if (!currentUser || welcomeShownThisSession) return;
+        const seenKey = 'flowtrack-welcome-' + currentUser.uid;
+        if (localStorage.getItem(seenKey)) return;
+        if (allEntries.length > 0) { localStorage.setItem(seenKey, '1'); return; }
+        welcomeShownThisSession = true;
+        welcomeDate.value = new Date().toISOString().split('T')[0];
+        welcomeOverlay.classList.add('show');
+      }
+
+      welcomeSaveBtn.addEventListener('click', async () => {
+        const date = welcomeDate.value;
+        if (!date) { showToast('Please pick a date.', 'error'); return; }
+        welcomeSaveBtn.disabled = true;
+        welcomeSaveBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Saving…';
+        try {
+          await addDoc(collection(db, 'cycles'), {
+            userId: currentUser.uid, date, type: 'period',
+            notes: 'First period', createdAt: serverTimestamp()
+          });
+          if (currentUser) localStorage.setItem('flowtrack-welcome-' + currentUser.uid, '1');
+          welcomeOverlay.classList.remove('show');
+          showToast('First period logged. Welcome aboard! 🌸', 'success', 5000);
+          await loadEntries();
+        } catch (err) {
+          console.error('Welcome save failed:', err);
+          showToast('Could not save: ' + err.message, 'error', 6000);
+          welcomeSaveBtn.disabled = false;
+          welcomeSaveBtn.innerHTML = '<i class="fas fa-check"></i> Save &amp; start';
+        }
+      });
+
+      welcomeSkipBtn.addEventListener('click', () => {
+        if (currentUser) localStorage.setItem('flowtrack-welcome-' + currentUser.uid, '1');
+        welcomeOverlay.classList.remove('show');
+      });
+
+      function buildGapMap() {
+        const periods = allEntries.filter((e) => e.type === 'period').sort((a, b) => new Date(a.date) - new Date(b.date));
+        const map = new Map();
+        periods.forEach((p, i) => {
+          if (i === 0) map.set(p.id, { gapDays: null, isFirst: true });
+          else {
+            const prev = new Date(periods[i - 1].date + 'T00:00:00');
+            const curr = new Date(p.date + 'T00:00:00');
+            const gap = Math.round((curr - prev) / 86400000);
+            map.set(p.id, { gapDays: gap, isFirst: false });
+          }
+        });
+        return map;
+      }
+
+      function buildPeriodRuns() {
+        const periods = allEntries.filter((e) => e.type === 'period').sort((a, b) => new Date(a.date) - new Date(b.date));
+        const runs = [];
+        let current = null;
+        periods.forEach((p) => {
+          const d = new Date(p.date + 'T00:00:00');
+          if (!current) current = { start: d, end: d, ids: [p.id], dates: [p.date] };
+          else {
+            const diff = Math.round((d - current.end) / 86400000);
+            if (diff === 1) { current.end = d; current.ids.push(p.id); current.dates.push(p.date); }
+            else { runs.push(current); current = { start: d, end: d, ids: [p.id], dates: [p.date] }; }
+          }
+        });
+        if (current) runs.push(current);
+        return runs.map((r) => ({ ...r, duration: Math.round((r.end - r.start) / 86400000) + 1 }));
+      }
+
+      function renderEntries() {
+        const filtered = activeFilter === 'all' ? allEntries : allEntries.filter((e) => e.type === activeFilter);
+        logCountPill.textContent = filtered.length;
+        if (!filtered.length) {
+          if (activeFilter === 'all') {
+            logList.innerHTML = `
+              <div class="empty-state">
+                <svg class="empty-illus" viewBox="0 0 200 160" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                  <ellipse cx="100" cy="140" rx="70" ry="10" fill="#fbd9e8" opacity="0.5"/>
+                  <circle cx="100" cy="72" r="42" fill="#fef1f6" stroke="#f5c8d8" stroke-width="2"/>
+                  <circle cx="100" cy="72" r="26" fill="#fff" stroke="#f5c8d8" stroke-width="1.5" stroke-dasharray="3 4"/>
+                  <path d="M100 52 C108 60 110 68 110 74 C110 80 106 84 100 84 C94 84 90 80 90 74 C90 68 92 60 100 52Z" fill="#e05a8a" opacity="0.8"/>
+                  <circle cx="66" cy="46" r="5" fill="#f8a5c2"/>
+                  <circle cx="136" cy="52" r="4" fill="#f8a5c2"/>
+                  <circle cx="142" cy="98" r="3" fill="#f8a5c2"/>
+                  <circle cx="58" cy="96" r="3.5" fill="#f8a5c2"/>
+                </svg>
+                <div class="empty-title">Your cycle story starts here</div>
+                <div class="empty-sub">Log your first period to unlock cycle predictions, duration stats, and your personal history chart.</div>
+                <button class="btn-empty-cta" id="emptyCta"><i class="fas fa-plus"></i> Log your first period</button>
+              </div>`;
+            const cta = $('emptyCta');
+            if (cta) cta.addEventListener('click', () => {
+              entryDate.value = new Date().toISOString().split('T')[0];
+              setTypeChip('period');
+              document.querySelector('.main-grid').scrollIntoView({ behavior: 'smooth', block: 'start' });
+              setTimeout(() => entryDate.focus(), 400);
+            });
+          } else {
+            logList.innerHTML = `<div class="empty-state"><i class="fas fa-filter"></i>No "${activeFilter}" entries yet. Switch filter or add one.</div>`;
+          }
+          return;
+        }
+
+        const gapMap = buildGapMap();
+        const runs = buildPeriodRuns();
+        const durationByEntry = new Map();
+        runs.forEach((r) => r.ids.forEach((id) => durationByEntry.set(id, r)));
+
+        logList.innerHTML = '';
+        filtered.forEach((entry) => {
+          const item = document.createElement('div');
+          item.className = 'log-item';
+          item.dataset.type = entry.type || 'period';
+
+          const main = document.createElement('div');
+          main.className = 'log-main';
+
+          const iconMap = { period: 'fa-droplet', symptom: 'fa-thermometer-half', ovulation: 'fa-seedling', mood: 'fa-face-smile' };
+          const icon = document.createElement('div');
+          icon.className = 'log-icon';
+          icon.innerHTML = `<i class="fas ${iconMap[entry.type] || 'fa-circle'}"></i>`;
+
+          const body = document.createElement('div');
+          body.className = 'log-body';
+
+          const top = document.createElement('div');
+          top.className = 'log-top';
+          const dateEl = document.createElement('span');
+          dateEl.className = 'log-date';
+          dateEl.textContent = formatDate(entry.date);
+          const typeEl = document.createElement('span');
+          typeEl.className = 'log-type';
+          typeEl.textContent = entry.type || 'period';
+          top.appendChild(dateEl);
+          top.appendChild(typeEl);
+          body.appendChild(top);
+
+          if (entry.type === 'period') {
+            const gapInfo = gapMap.get(entry.id);
+            if (gapInfo) {
+              const gapEl = document.createElement('div');
+              if (gapInfo.isFirst) {
+                gapEl.className = 'log-gap first-period';
+                gapEl.innerHTML = '<i class="fas fa-flag"></i> First period logged';
+                gapEl.title = 'Earliest period entry. Add another to see the gap.';
+              } else if (gapInfo.gapDays != null && gapInfo.gapDays > 0) {
+                gapEl.className = 'log-gap';
+                gapEl.innerHTML = `<i class="fas fa-arrows-left-right"></i> ${gapInfo.gapDays} day${gapInfo.gapDays === 1 ? '' : 's'} since last period`;
+                gapEl.title = `Gap from previous period: ${gapInfo.gapDays} days`;
+              } else {
+                gapEl.className = 'log-gap no-gap';
+                gapEl.innerHTML = '<i class="fas fa-minus"></i> Invalid gap';
+              }
+              body.appendChild(gapEl);
+            }
+            const run = durationByEntry.get(entry.id);
+            if (run && run.ids[run.ids.length - 1] === entry.id && run.duration > 1) {
+              const durEl = document.createElement('div');
+              durEl.className = 'log-gap';
+              durEl.style.background = '#f4ecfb';
+              durEl.style.color = '#7d3c98';
+              durEl.style.borderColor = '#e0c8f5';
+              durEl.innerHTML = `<i class="fas fa-clock"></i> ${run.duration}-day period`;
+              durEl.title = `This period lasted ${run.duration} consecutive days`;
+              body.appendChild(durEl);
+            }
+          }
+
+          if (entry.notes) {
+            const notesEl = document.createElement('div');
+            notesEl.className = 'log-notes';
+            notesEl.textContent = entry.notes;
+            notesEl.title = entry.notes;
+            body.appendChild(notesEl);
+          }
+
+          main.appendChild(icon);
+          main.appendChild(body);
+
+          const actions = document.createElement('div');
+          actions.className = 'log-actions';
+
+          const editBtn = document.createElement('button');
+          editBtn.className = 'btn-icon edit';
+          editBtn.title = 'Edit entry';
+          editBtn.innerHTML = '<i class="fas fa-pen"></i>';
+          editBtn.addEventListener('click', () => enterEditMode(entry));
+
+          const delBtn = document.createElement('button');
+          delBtn.className = 'btn-icon';
+          delBtn.title = 'Delete entry';
+          delBtn.innerHTML = '<i class="fas fa-trash-alt"></i>';
+          delBtn.addEventListener('click', () => deleteEntry(entry.id));
+
+          actions.appendChild(editBtn);
+          actions.appendChild(delBtn);
+          item.appendChild(main);
+          item.appendChild(actions);
+          logList.appendChild(item);
+        });
+      }
+
+      function updateStats() {
+        statTotal.textContent = allEntries.length;
+        const periods = allEntries.filter((e) => e.type === 'period').sort((a, b) => new Date(a.date) - new Date(b.date));
+        statPeriodCount.textContent = periods.length;
+
+        if (periods.length) {
+          const last = periods[periods.length - 1];
+          statLastPeriod.textContent = formatDate(last.date);
+          statLastPeriod.title = last.date;
+        } else {
+          statLastPeriod.textContent = '—';
+          statLastPeriod.title = '';
+        }
+
+        const runs = buildPeriodRuns();
+        if (runs.length) {
+          const durs = runs.map((r) => r.duration);
+          const avgDur = durs.reduce((a, b) => a + b, 0) / durs.length;
+          statAvgDuration.innerHTML = `${avgDur.toFixed(1)} <small>days</small>`;
+          statAvgDurationSub.textContent = `across ${runs.length} period${runs.length === 1 ? '' : 's'}`;
+        } else {
+          statAvgDuration.textContent = '—';
+          statAvgDurationSub.textContent = 'no periods yet';
+        }
+
+        if (periods.length < 2) {
+          statAvgCycle.textContent = '—';
+          statAvgCycleSub.textContent = 'Need 2+ periods';
+          statCycleVariation.textContent = '—';
+          statCycleVariationSub.textContent = '—';
+          statCycleVariationSub.style.color = '';
+          statNextPeriod.textContent = '—';
+          statNextPeriodSub.textContent = 'Add more periods';
+          statOvulation.textContent = '—';
+          statOvulationSub.textContent = 'Need avg cycle';
+          statFertile.textContent = '—';
+          statFertileSub.textContent = '—';
+          return;
+        }
+
+        const gaps = [];
+        for (let i = 1; i < periods.length; i++) {
+          const prev = new Date(periods[i - 1].date + 'T00:00:00');
+          const curr = new Date(periods[i].date + 'T00:00:00');
+          const diff = Math.round((curr - prev) / 86400000);
+          if (diff > 0) gaps.push(diff);
+        }
+
+        if (!gaps.length) {
+          statAvgCycle.textContent = '—';
+          statAvgCycleSub.textContent = 'No valid gaps';
+          statCycleVariation.textContent = '—';
+          statCycleVariationSub.textContent = '—';
+          statNextPeriod.textContent = '—';
+          statNextPeriodSub.textContent = '—';
+          statOvulation.textContent = '—';
+          statOvulationSub.textContent = '—';
+          statFertile.textContent = '—';
+          statFertileSub.textContent = '—';
+          return;
+        }
+
+        const sum = gaps.reduce((a, b) => a + b, 0);
+        const avg = Math.round(sum / gaps.length);
+        statAvgCycle.innerHTML = `${avg} <small>days</small>`;
+        statAvgCycleSub.textContent = `from ${gaps.length} gap${gaps.length > 1 ? 's' : ''} (min ${Math.min(...gaps)}, max ${Math.max(...gaps)})`;
+
+        const variation = Math.max(...gaps) - Math.min(...gaps);
+        let label, color;
+        if (variation <= 2) { label = 'Very regular'; color = '#27ae60'; }
+        else if (variation <= 5) { label = 'Regular'; color = '#7d6608'; }
+        else if (variation <= 9) { label = 'Slightly irregular'; color = '#e67e22'; }
+        else { label = 'Irregular'; color = '#c0392b'; }
+        statCycleVariation.innerHTML = `${variation} <small>days</small>`;
+        statCycleVariationSub.textContent = label;
+        statCycleVariationSub.style.color = color;
+
+        const lastPeriodDate = new Date(periods[periods.length - 1].date + 'T00:00:00');
+
+        const next = new Date(lastPeriodDate);
+        next.setDate(next.getDate() + avg);
+        statNextPeriod.textContent = formatDate(next.toISOString().split('T')[0]);
+        statNextPeriodSub.textContent = daysUntil(next);
+
+        const ov = new Date(lastPeriodDate);
+        ov.setDate(ov.getDate() + (avg - 14));
+        statOvulation.textContent = formatDate(ov.toISOString().split('T')[0]);
+        statOvulationSub.textContent = daysUntil(ov);
+
+        const fertStart = new Date(ov); fertStart.setDate(fertStart.getDate() - 5);
+        const fertEnd = new Date(ov); fertEnd.setDate(fertEnd.getDate() + 1);
+        statFertile.textContent = `${formatDateShort(fertStart.toISOString().split('T')[0])} – ${formatDateShort(fertEnd.toISOString().split('T')[0])}`;
+        statFertileSub.textContent = '6-day window';
+      }
+
+      function daysUntil(date) {
+        const today = new Date(); today.setHours(0, 0, 0, 0);
+        const diff = Math.round((date - today) / 86400000);
+        if (diff === 0) return 'today';
+        if (diff === 1) return 'in 1 day';
+        if (diff > 1) return `in ${diff} days`;
+        if (diff === -1) return '1 day ago';
+        return `${Math.abs(diff)} days ago`;
+      }
+
+      function renderChart() {
+        const periods = allEntries.filter((e) => e.type === 'period').sort((a, b) => new Date(a.date) - new Date(b.date));
+        if (periods.length < 3) {
+          chartContainer.innerHTML = `<div class="chart-empty">Not enough data yet — log at least 3 periods to see your trend.</div>`;
+          return;
+        }
+        const points = [];
+        for (let i = 1; i < periods.length; i++) {
+          const prev = new Date(periods[i - 1].date + 'T00:00:00');
+          const curr = new Date(periods[i].date + 'T00:00:00');
+          const gap = Math.round((curr - prev) / 86400000);
+          if (gap > 0) points.push({ date: periods[i].date, gap });
+        }
+        if (points.length < 2) {
+          chartContainer.innerHTML = `<div class="chart-empty">Not enough cycle gaps yet — log one more period.</div>`;
+          return;
+        }
+        const W = 600, H = 200, PAD_L = 40, PAD_R = 20, PAD_T = 20, PAD_B = 36;
+        const innerW = W - PAD_L - PAD_R;
+        const innerH = H - PAD_T - PAD_B;
+        const gaps = points.map((p) => p.gap);
+        const minG = Math.min(...gaps), maxG = Math.max(...gaps);
+        const yMin = Math.max(0, minG - 2), yMax = maxG + 2;
+        const yRange = Math.max(1, yMax - yMin);
+        const xFor = (i) => PAD_L + (innerW * i) / (points.length - 1);
+        const yFor = (v) => PAD_T + innerH - (innerH * (v - yMin)) / yRange;
+        const pathD = points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${xFor(i).toFixed(1)} ${yFor(p.gap).toFixed(1)}`).join(' ');
+        const gridLines = [];
+        for (let i = 0; i <= 4; i++) {
+          const y = PAD_T + (innerH * i) / 4;
+          const val = Math.round(yMax - (yRange * i) / 4);
+          gridLines.push(`<line x1="${PAD_L}" y1="${y}" x2="${W - PAD_R}" y2="${y}" stroke="currentColor" stroke-opacity="0.12" stroke-width="1"/>`);
+          gridLines.push(`<text x="${PAD_L - 8}" y="${y + 4}" text-anchor="end" font-size="10" fill="currentColor" opacity="0.5">${val}</text>`);
+        }
+        const dots = points.map((p, i) => `<circle cx="${xFor(i).toFixed(1)}" cy="${yFor(p.gap).toFixed(1)}" r="4" fill="#e05a8a" stroke="#fff" stroke-width="1.5"/>`).join('');
+        const xLabels = points.map((p, i) => {
+          if (points.length > 8 && i % 2 !== 0 && i !== points.length - 1) return '';
+          return `<text x="${xFor(i).toFixed(1)}" y="${H - 12}" text-anchor="middle" font-size="9" fill="currentColor" opacity="0.55">${formatDateShort(p.date)}</text>`;
+        }).join('');
+        chartContainer.innerHTML = `
+          <svg class="chart-svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" style="color: var(--text-mid);">
+            ${gridLines.join('')}
+            <path d="${pathD}" fill="none" stroke="#e05a8a" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+            ${dots}
+            ${xLabels}
+          </svg>`;
+      }
+
+      async function deleteEntry(entryId) {
+        if (!currentUser) return;
+        const ok = await confirmDialog({
+          title: 'Delete entry',
+          subtitle: 'This action cannot be undone',
+          message: 'Are you sure you want to delete this entry?',
+          confirmText: 'Delete',
+          cancelText: 'Cancel',
+          danger: true
+        });
+        if (!ok) return;
+        try {
+          await deleteDoc(doc(db, 'cycles', entryId));
+          showToast('Entry deleted.', 'success');
+          if (editingId === entryId) exitEditMode();
+          await loadEntries();
+        } catch (err) {
+          console.error('Delete failed:', err);
+          showToast('Could not delete entry: ' + err.message, 'error', 6000);
+        }
+      }
+
+      function formatDate(iso) {
+        if (!iso) return '—';
+        const d = new Date(iso + 'T00:00:00');
+        if (isNaN(d.getTime())) return iso;
+        return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+      }
+      function formatDateShort(iso) {
+        if (!iso) return '—';
+        const d = new Date(iso + 'T00:00:00');
+        if (isNaN(d.getTime())) return iso;
+        return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      }
+      function escapeHtml(str) {
+        return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+      }
+
+      /* ===== EXPORT (fixed) ===== */
+      exportBtn.addEventListener('click', () => {
+        if (!allEntries.length) {
+          showToast('Nothing to export — you have no entries yet.', 'info');
+          return;
+        }
+        try {
+          const payload = {
+            app: 'FlowTrack',
+            version: 1,
+            exportedAt: new Date().toISOString(),
+            entries: allEntries
+              .map((e) => ({ date: e.date || '', type: e.type || 'period', notes: e.notes || '' }))
+              .sort((a, b) => (a.date || '').localeCompare(b.date || ''))
+          };
+          const json = JSON.stringify(payload, null, 2);
+          const blob = new Blob([json], { type: 'application/json' });
+          const today = new Date().toISOString().split('T')[0];
+          const filename = `flowtrack-backup-${today}.json`;
+
+          // Use File System Access API if available, otherwise fallback to anchor download
+          if (window.showSaveFilePicker) {
+            saveViaFilePicker(blob, filename).then((saved) => {
+              if (saved) showToast(`Exported ${payload.entries.length} ${payload.entries.length === 1 ? 'entry' : 'entries'}.`, 'success');
+              else showToast('Export cancelled.', 'info');
+            }).catch((err) => {
+              console.warn('showSaveFilePicker failed, falling back:', err);
+              downloadViaAnchor(blob, filename, payload.entries.length);
+            });
+          } else {
+            downloadViaAnchor(blob, filename, payload.entries.length);
+          }
+        } catch (err) {
+          console.error('Export failed:', err);
+          showToast('Export failed: ' + err.message, 'error', 6000);
+        }
+      });
+
+      async function saveViaFilePicker(blob, filename) {
+        try {
+          const handle = await window.showSaveFilePicker({
+            suggestedName: filename,
+            types: [{ description: 'JSON backup', accept: { 'application/json': ['.json'] } }]
+          });
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          return true;
+        } catch (err) {
+          if (err.name === 'AbortError') return false;
+          throw err;
+        }
+      }
+
+      function downloadViaAnchor(blob, filename, count) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        // Give the browser time to start the download before revoking
+        setTimeout(() => {
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+        }, 2000);
+        showToast(`Exported ${count} ${count === 1 ? 'entry' : 'entries'}. Check your downloads.`, 'success', 5000);
+      }
+
+      /* ===== IMPORT (verified) ===== */
+      importBtn.addEventListener('click', () => { importFile.value = ''; importFile.click(); });
+
+      importFile.addEventListener('change', async (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+
+        if (file.size > 2 * 1024 * 1024) {
+          showToast('File is too large (max 2 MB).', 'error');
+          return;
+        }
+        if (!/\.json$/i.test(file.name) && file.type !== 'application/json') {
+          showToast('Please select a .json file.', 'error');
+          return;
+        }
+
+        let data;
+        try {
+          const text = await file.text();
+          data = JSON.parse(text);
+        } catch (err) {
+          showToast('That file is not valid JSON.', 'error', 6000);
+          return;
+        }
+
+        const result = validateImport(data);
+        if (!result.ok) {
+          showToast(result.error, 'error', 6000);
+          return;
+        }
+        if (!result.toImport.length && !result.duplicates.length && !result.invalid.length) {
+          showToast('This file contains no entries.', 'info');
+          return;
+        }
+        openImportPreview(result);
+      });
+
+      function validateImport(data) {
+        if (!data || typeof data !== 'object') return { ok: false, error: 'File is not a FlowTrack export.' };
+        if (data.app !== 'FlowTrack') return { ok: false, error: 'This file does not appear to be a FlowTrack export.' };
+        if (data.version !== 1) return { ok: false, error: `Unsupported export version: ${data.version}. Expected version 1.` };
+        if (!Array.isArray(data.entries)) return { ok: false, error: 'Export file is missing the "entries" array.' };
+
+        const existingKeys = new Set(allEntries.map((e) => makeKey(e.date, e.type, e.notes)));
+        const toImport = [], duplicates = [], invalid = [];
+
+        data.entries.forEach((raw) => {
+          const entry = raw || {};
+          const date = typeof entry.date === 'string' ? entry.date.trim() : '';
+          const type = typeof entry.type === 'string' ? entry.type.trim().toLowerCase() : '';
+          const notes = typeof entry.notes === 'string' ? entry.notes.trim() : '';
+
+          if (!DATE_RE.test(date)) { invalid.push({ date: date || '(missing)', type: type || '?', reason: 'Invalid date format' }); return; }
+          if (isNaN(new Date(date + 'T00:00:00').getTime())) { invalid.push({ date, type, reason: 'Date does not exist' }); return; }
+          if (!VALID_TYPES.includes(type)) { invalid.push({ date, type: type || '?', reason: 'Unknown type' }); return; }
+          if (notes.length > 500) { invalid.push({ date, type, reason: 'Notes too long (>500 chars)' }); return; }
+
+          const key = makeKey(date, type, notes);
+          if (existingKeys.has(key)) { duplicates.push({ date, type, reason: 'Already exists' }); return; }
+          existingKeys.add(key);
+          toImport.push({ date, type, notes });
+        });
+
+        return { ok: true, toImport, duplicates, invalid };
+      }
+
+      function makeKey(date, type, notes) { return `${date}|${type}|${(notes || '').toLowerCase()}`; }
+
+      function openImportPreview(result) {
+        pendingImport = result.toImport;
+        importOkCount.textContent = result.toImport.length;
+        importSkipCount.textContent = result.duplicates.length;
+        importBadCount.textContent = result.invalid.length;
+
+        const rows = [];
+        const maxRows = 40;
+        result.toImport.slice(0, maxRows).forEach((e) => rows.push(previewRow('import', e.date, e.type, 'Will import')));
+        result.duplicates.slice(0, maxRows).forEach((e) => rows.push(previewRow('skip', e.date, e.type, e.reason || 'Duplicate')));
+        result.invalid.slice(0, maxRows).forEach((e) => rows.push(previewRow('invalid', e.date, e.type, e.reason || 'Invalid')));
+
+        const total = result.toImport.length + result.duplicates.length + result.invalid.length;
+        importPreviewList.innerHTML = rows.join('');
+        if (total > maxRows) importPreviewList.innerHTML += `<div class="preview-more">+ ${total - maxRows} more not shown</div>`;
+        if (total === 0) importPreviewList.innerHTML = '<div class="preview-more">This file has no entries to review.</div>';
+
+        importConfirmBtn.disabled = result.toImport.length === 0;
+        importConfirmBtn.innerHTML = result.toImport.length > 0
+          ? `<i class="fas fa-check"></i> Import ${result.toImport.length} ${result.toImport.length === 1 ? 'entry' : 'entries'}`
+          : '<i class="fas fa-check"></i> Nothing to import';
+
+        importModal.classList.add('show');
+      }
+
+      function previewRow(kind, date, type, status) {
+        return `
+          <div class="preview-row ${kind}">
+            <span class="dot"></span>
+            <span class="row-date">${escapeHtml(formatDate(date))}</span>
+            <span class="row-type">${escapeHtml(type || '?')}</span>
+            <span class="row-status">${escapeHtml(status)}</span>
+          </div>`;
+      }
+
+      function closeImportModal() {
+        importModal.classList.remove('show');
+        pendingImport = [];
+        importFile.value = '';
+      }
+
+      importModalClose.addEventListener('click', closeImportModal);
+      importCancelBtn.addEventListener('click', closeImportModal);
+      importModal.addEventListener('click', (e) => { if (e.target === importModal) closeImportModal(); });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && importModal.classList.contains('show')) closeImportModal();
+      });
+
+      importConfirmBtn.addEventListener('click', async () => {
+        if (!currentUser || !pendingImport.length) return;
+        importConfirmBtn.disabled = true;
+        importConfirmBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Importing…';
+        try {
+          const chunks = chunkArray(pendingImport, 500);
+          let imported = 0;
+          for (const chunk of chunks) {
+            const batch = writeBatch(db);
+            chunk.forEach((entry) => {
+              const ref = doc(collection(db, 'cycles'));
+              batch.set(ref, {
+                userId: currentUser.uid, date: entry.date, type: entry.type,
+                notes: entry.notes || '', createdAt: serverTimestamp(), importedAt: serverTimestamp()
+              });
+            });
+            await batch.commit();
+            imported += chunk.length;
+          }
+          showToast(`Imported ${imported} ${imported === 1 ? 'entry' : 'entries'}.`, 'success', 5000);
+          closeImportModal();
+          await loadEntries();
+        } catch (err) {
+          console.error('Import failed:', err);
+          showToast('Import failed: ' + err.message, 'error', 8000);
+          importConfirmBtn.disabled = false;
+          importConfirmBtn.innerHTML = `<i class="fas fa-check"></i> Retry import`;
+        }
+      });
+
+      function chunkArray(arr, size) {
+        const out = [];
+        for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+        return out;
+      }
+
+      /* ===== PRINT PDF ===== */
+      printBtn.addEventListener('click', () => {
+        buildPrintReport();
+        setTimeout(() => window.print(), 100);
+      });
+
+      function buildPrintReport() {
+        const periods = allEntries.filter((e) => e.type === 'period').sort((a, b) => new Date(a.date) - new Date(b.date));
+        const runs = buildPeriodRuns();
+        const gaps = [];
+        for (let i = 1; i < periods.length; i++) {
+          const diff = Math.round((new Date(periods[i].date + 'T00:00:00') - new Date(periods[i - 1].date + 'T00:00:00')) / 86400000);
+          if (diff > 0) gaps.push(diff);
+        }
+        const avgCycle = gaps.length ? Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length) : null;
+        const avgDur = runs.length ? (runs.reduce((a, r) => a + r.duration, 0) / runs.length) : null;
+        const today = new Date();
+        const dateStr = today.toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
+
+        const statsRows = [
+          ['Total entries', allEntries.length],
+          ['Periods logged', periods.length],
+          ['Last period', periods.length ? formatDate(periods[periods.length - 1].date) : '—'],
+          ['Avg cycle length', avgCycle ? `${avgCycle} days` : '—'],
+          ['Avg period duration', avgDur ? `${avgDur.toFixed(1)} days` : '—'],
+          ['Cycle variation', gaps.length ? `${Math.max(...gaps) - Math.min(...gaps)} days` : '—']
+        ];
+        if (avgCycle && periods.length) {
+          const lastP = new Date(periods[periods.length - 1].date + 'T00:00:00');
+          const next = new Date(lastP); next.setDate(next.getDate() + avgCycle);
+          const ov = new Date(lastP); ov.setDate(ov.getDate() + (avgCycle - 14));
+          const fs = new Date(ov); fs.setDate(fs.getDate() - 5);
+          const fe = new Date(ov); fe.setDate(fe.getDate() + 1);
+          statsRows.push(['Predicted next period', formatDate(next.toISOString().split('T')[0])]);
+          statsRows.push(['Estimated ovulation', formatDate(ov.toISOString().split('T')[0])]);
+          statsRows.push(['Fertile window', `${formatDateShort(fs.toISOString().split('T')[0])} – ${formatDateShort(fe.toISOString().split('T')[0])}`]);
+        }
+        const recent = allEntries.slice(0, 50);
+        const statsHtml = statsRows.map(([l, v]) =>
+          `<div class="print-stat"><span class="lbl">${escapeHtml(l)}</span><span class="val">${escapeHtml(String(v))}</span></div>`
+        ).join('');
+        const tableRows = recent.map((e) =>
+          `<tr><td>${formatDate(e.date)}</td><td style="text-transform:capitalize">${escapeHtml(e.type || 'period')}</td><td>${escapeHtml(e.notes || '—')}</td></tr>`
+        ).join('');
+        $('printReport').innerHTML = `
+          <div class="print-header">
+            <h1>FlowTrack · Cycle Summary</h1>
+            <p>Generated ${dateStr} for ${escapeHtml(userName.textContent)}</p>
+          </div>
+          <div class="print-section">
+            <h2>Overview</h2>
+            <div class="print-stats-grid">${statsHtml}</div>
+          </div>
+          <div class="print-section">
+            <h2>Recent entries (${recent.length} of ${allEntries.length})</h2>
+            <table class="print-table">
+              <thead><tr><th>Date</th><th>Type</th><th>Notes</th></tr></thead>
+              <tbody>${tableRows || '<tr><td colspan="3" style="text-align:center;color:#999;">No entries</td></tr>'}</tbody>
+            </table>
+          </div>
+          <div class="print-footer">
+            FlowTrack — private cycle tracking. This report contains personal health data — handle with care.
+          </div>`;
+      }
+
+      /* ===== DELETE ACCOUNT ===== */
+      deleteAccountBtn.addEventListener('click', async () => {
+        if (!currentUser) return;
+
+        const first = await confirmDialog({
+          title: 'Delete account',
+          subtitle: 'This will permanently erase everything',
+          message: 'Delete your account and <strong>ALL</strong> data?<br><br>This will permanently erase every cycle entry and your login. This cannot be undone.',
+          confirmText: 'Continue',
+          cancelText: 'Cancel',
+          danger: true
+        });
+        if (!first) return;
+
+        const typed = await promptDialog({
+          title: 'Final confirmation',
+          subtitle: 'Type DELETE to confirm',
+          message: 'Type <strong>DELETE</strong> (all caps) in the box below to permanently delete your account and all data.',
+          confirmText: 'Delete forever',
+          cancelText: 'Cancel',
+          danger: true,
+          inputPlaceholder: 'DELETE',
+          inputValue: ''
+        });
+        if (typed !== 'DELETE') {
+          showToast('Account deletion cancelled.', 'info');
+          return;
+        }
+
+        deleteAccountBtn.disabled = true;
+        deleteAccountBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Deleting everything…';
+
+        try {
+          const q = query(collection(db, 'cycles'), where('userId', '==', currentUser.uid));
+          const snap = await getDocs(q);
+          const docs = [];
+          snap.forEach((d) => docs.push(d.ref));
+          for (const chunk of chunkArray(docs, 500)) {
+            const batch = writeBatch(db);
+            chunk.forEach((ref) => batch.delete(ref));
+            await batch.commit();
+          }
+          await deleteUser(currentUser);
+          try { localStorage.removeItem('flowtrack-welcome-' + currentUser.uid); } catch (_) {}
+          showToast('Account deleted. Goodbye 👋', 'success', 1500);
+          setTimeout(() => window.location.replace('index.html'), 800);
+        } catch (err) {
+          console.error('Delete account failed:', err);
+          let msg = err.message;
+          if (err.code === 'auth/requires-recent-login') {
+            msg = 'For security, please log out and log back in, then try deleting your account again.';
+          }
+          showToast('Could not delete account: ' + msg, 'error', 8000);
+          deleteAccountBtn.disabled = false;
+          deleteAccountBtn.innerHTML = '<i class="fas fa-user-slash"></i> Delete my account &amp; all data';
+        }
+      });
+
+      /* ===== LOGOUT ===== */
+      logoutBtn.addEventListener('click', async () => {
+        const ok = await confirmDialog({
+          title: 'Log out',
+          subtitle: 'You can sign back in anytime',
+          message: 'Are you sure you want to log out of FlowTrack?',
+          confirmText: 'Log out',
+          cancelText: 'Stay',
+          danger: false
+        });
+        if (!ok) return;
+        logoutBtn.disabled = true;
+        logoutBtn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> <span class="text">Signing out…</span>';
+        try {
+          await signOut(auth);
+          showToast('Logged out.', 'success', 1200);
+          setTimeout(() => window.location.replace('index.html'), 300);
+        } catch (err) {
+          console.error('Logout failed:', err);
+          logoutBtn.disabled = false;
+          logoutBtn.innerHTML = '<i class="fas fa-sign-out-alt"></i> <span class="text">Logout</span>';
+          showToast('Logout failed: ' + err.message, 'error', 6000);
+        }
+      });
+    }
+
+    init();
+  })();
+</script>
+</body>
+</html>
